@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Instagram Reels Insights Analyser</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    /* ═══════════════════════════════════════════════════
+       CSS Variables & Reset
+    ═══════════════════════════════════════════════════ */
+    :root {
+      --bg:          #0d0d0d;
+      --card:        #1a1a1a;
+      --card-hover:  #212121;
+      --border:      #2d2d2d;
+      --text:        #f0f0f0;
+      --muted:       #888888;
+      --purple:      #833ab4;
+      --red:         #fd1d1d;
+      --orange:      #fcb045;
+      --green:       #00d2a0;
+      --blue:        #6495ed;
+      --gradient:    linear-gradient(135deg, #833ab4 0%, #fd1d1d 50%, #fcb045 100%);
+      --sidebar-w:   295px;
+      --header-h:    58px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    a { color: inherit; }
+
+    /* ═══════════════════════════════════════════════════
+       Header
+    ═══════════════════════════════════════════════════ */
+    .header {
+      height: var(--header-h);
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--gradient);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    .app-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .user-chip {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 4px 14px 4px 5px;
+    }
+
+    .avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--gradient);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 12px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .user-text { line-height: 1.3; }
+    .user-handle { font-size: 13px; font-weight: 600; }
+    .user-followers { font-size: 11px; color: var(--muted); }
+
+    .btn-logout {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.18s;
+      text-decoration: none;
+    }
+    .btn-logout:hover { border-color: var(--red); color: var(--red); }
+
+    /* ═══════════════════════════════════════════════════
+       Layout
+    ═══════════════════════════════════════════════════ */
+    .layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ═══════════════════════════════════════════════════
+       Sidebar
+    ═══════════════════════════════════════════════════ */
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--card);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .sidebar-top {
+      padding: 12px 10px 8px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .search-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 10px;
+    }
+    .search-wrap input {
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 13px;
+      flex: 1;
+      min-width: 0;
+    }
+    .search-wrap input::placeholder { color: var(--muted); }
+    .search-wrap .icon { color: var(--muted); font-size: 14px; flex-shrink: 0; }
+
+    .sort-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sort-label { font-size: 11px; color: var(--muted); flex-shrink: 0; }
+
+    .sort-select {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--text);
+      font-size: 12px;
+      padding: 5px 8px;
+      cursor: pointer;
+    }
+
+    .btn-compare {
+      display: none;
+      width: 100%;
+      background: var(--gradient);
+      border: none;
+      border-radius: 9px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px;
+      cursor: pointer;
+      transition: opacity 0.18s;
+    }
+    .btn-compare:hover { opacity: 0.85; }
+
+    .reels-meta {
+      padding: 8px 12px 4px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .reels-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+    }
+    .reels-scroll::-webkit-scrollbar { width: 4px; }
+    .reels-scroll::-webkit-scrollbar-track { background: transparent; }
+    .reels-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* Reel card in sidebar */
+    .reel-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 8px;
+      border-radius: 10px;
+      cursor: pointer;
+      border: 1.5px solid transparent;
+      transition: background 0.12s, border-color 0.12s;
+      margin-bottom: 3px;
+      user-select: none;
+    }
+    .reel-item:hover { background: var(--card-hover); }
+    .reel-item.is-active { border-color: var(--purple); background: rgba(131,58,180,0.12); }
+    .reel-item.is-checked:not(.is-active) { border-color: var(--orange); background: rgba(252,176,69,0.07); }
+
+    .reel-check {
+      width: 17px;
+      height: 17px;
+      border-radius: 4px;
+      cursor: pointer;
+      accent-color: var(--purple);
+      flex-shrink: 0;
+    }
+
+    .reel-thumb-wrap {
+      width: 44px;
+      height: 56px;
+      border-radius: 7px;
+      overflow: hidden;
+      background: #222;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+    }
+    .reel-thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .reel-info { flex: 1; min-width: 0; }
+    .reel-cap {
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 3px;
+    }
+    .reel-date { font-size: 11px; color: var(--muted); }
+
+    /* ═══════════════════════════════════════════════════
+       Main Content
+    ═══════════════════════════════════════════════════ */
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 28px;
+    }
+    .content::-webkit-scrollbar { width: 6px; }
+    .content::-webkit-scrollbar-track { background: transparent; }
+    .content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ── Empty State ── */
+    .empty-state {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      text-align: center;
+    }
+    .empty-state .big-icon { font-size: 72px; margin-bottom: 18px; }
+    .empty-state h2 { font-size: 20px; color: var(--text); margin-bottom: 8px; }
+    .empty-state p { font-size: 14px; max-width: 280px; line-height: 1.7; }
+
+    /* ── Loading Spinner ── */
+    .loading-wrap {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .spinner {
+      width: 38px;
+      height: 38px;
+      border: 3px solid var(--border);
+      border-top-color: var(--purple);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ═══════════════════════════════════════════════════
+       Insights View
+    ═══════════════════════════════════════════════════ */
+    .insights-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 22px;
+      gap: 16px;
+    }
+
+    .insights-caption {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 5px;
+      line-height: 1.4;
+    }
+
+    .insights-sub {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .insights-date { font-size: 13px; color: var(--muted); }
+
+    .insights-link {
+      font-size: 13px;
+      color: var(--purple);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .insights-link:hover { text-decoration: underline; }
+
+    /* Hero metric cards */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .hero-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 16px 18px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+    }
+    .hero-card.c-purple::before { background: var(--purple); }
+    .hero-card.c-red::before    { background: var(--red); }
+    .hero-card.c-orange::before { background: var(--orange); }
+    .hero-card.c-green::before  { background: var(--green); }
+
+    .hero-label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 10px;
+    }
+
+    .hero-value {
+      font-size: 30px;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 5px;
+    }
+    .hero-card.c-purple .hero-value { color: #c77dff; }
+    .hero-card.c-red    .hero-value { color: #ff7c7c; }
+    .hero-card.c-orange .hero-value { color: var(--orange); }
+    .hero-card.c-green  .hero-value { color: var(--green); }
+
+    .hero-sub { font-size: 12px; color: var(--muted); }
+
+    /* Charts row */
+    .charts-row {
+      display: grid;
+      grid-template-columns: 5fr 7fr;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .chart-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 18px;
+    }
+
+    .chart-title {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 16px;
+    }
+
+    .chart-box { position: relative; height: 210px; }
+
+    /* Secondary metrics */
+    .secondary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 12px;
+    }
+
+    .secondary-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 13px 15px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .secondary-icon { font-size: 22px; flex-shrink: 0; }
+
+    .secondary-label { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+    .secondary-value { font-size: 17px; font-weight: 700; }
+
+    /* NA badge */
+    .na { color: var(--muted); font-size: 14px; font-weight: 400; }
+
+    /* ── Full-width chart row ── */
+    .chart-card-full {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+
+    /* ── Retention section ── */
+    .retention-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 18px 22px;
+      margin-bottom: 20px;
+    }
+
+    .retention-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .retention-note {
+      font-size: 11px;
+      color: var(--muted);
+      background: rgba(252,176,69,0.1);
+      border: 1px solid rgba(252,176,69,0.25);
+      border-radius: 6px;
+      padding: 3px 9px;
+    }
+
+    .retention-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .ret-stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      text-align: center;
+    }
+
+    .ret-stat-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+    .ret-stat-value { font-size: 22px; font-weight: 800; }
+
+    .completion-track {
+      height: 10px;
+      background: var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .completion-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--purple), var(--orange));
+      border-radius: 6px;
+      transition: width 0.8s cubic-bezier(0.25,1,0.5,1);
+    }
+
+    .completion-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 18px;
+    }
+
+    .chart-box-tall { position: relative; height: 240px; }
+
+    /* ═══════════════════════════════════════════════════
+       Comparison View
+    ═══════════════════════════════════════════════════ */
+    .compare-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .compare-head h2 { font-size: 20px; font-weight: 700; }
+
+    .btn-back {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 7px 15px;
+      border-radius: 9px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .btn-back:hover { border-color: var(--text); color: var(--text); }
+
+    /* Reel header labels */
+    .compare-labels {
+      display: grid;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .compare-label-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-top-width: 3px;
+      border-radius: 11px;
+      padding: 12px 15px;
+    }
+
+    .compare-label-num { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .compare-label-cap { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .compare-label-date { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+    /* Metric comparison rows */
+    .compare-metrics { margin-bottom: 22px; display: flex; flex-direction: column; gap: 10px; }
+
+    .compare-row {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 13px 16px;
+    }
+
+    .compare-row-label { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+
+    .compare-bar-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 7px;
+    }
+    .compare-bar-item:last-child { margin-bottom: 0; }
+
+    .bar-reel-tag {
+      font-size: 11px;
+      font-weight: 600;
+      min-width: 48px;
+    }
+
+    .bar-track {
+      flex: 1;
+      height: 7px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+
+    .bar-val {
+      font-size: 13px;
+      font-weight: 700;
+      min-width: 62px;
+      text-align: right;
+    }
+
+    /* Compare charts */
+    .compare-charts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    /* ═══════════════════════════════════════════════════
+       Login Page
+    ═══════════════════════════════════════════════════ */
+    .login-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .login-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 52px 44px;
+      max-width: 410px;
+      width: 92%;
+      text-align: center;
+    }
+
+    .login-logo {
+      width: 84px;
+      height: 84px;
+      border-radius: 22px;
+      background: var(--gradient);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 42px;
+      margin: 0 auto 26px;
+    }
+
+    .login-card h1 { font-size: 26px; font-weight: 800; margin-bottom: 10px; }
+    .login-card .tagline { color: var(--muted); font-size: 14px; line-height: 1.75; margin-bottom: 32px; }
+
+    .btn-connect {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: var(--gradient);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 14px 28px;
+      border-radius: 13px;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      width: 100%;
+      transition: opacity 0.2s;
+    }
+    .btn-connect:hover { opacity: 0.85; }
+
+    .login-note {
+      margin-top: 18px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .error-box {
+      background: rgba(253,29,29,0.1);
+      border: 1px solid var(--red);
+      border-radius: 10px;
+      padding: 12px 15px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      color: #ff6b6b;
+      text-align: left;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════
+     LOGIN PAGE  (shown when not logged in)
+════════════════════════════════════════════════════════ -->
+{% if not token_set %}
+
+<header class="header">
+  <div class="header-left">
+    <div class="logo-badge">📊</div>
+    <span class="app-title">Reels Insights Analyser</span>
+  </div>
+</header>
+
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="login-logo">📱</div>
+    <h1>Reels Insights</h1>
+    <p class="tagline">
+      Connect your Instagram Business or Creator account
+      to get a powerful dashboard for analysing and
+      comparing your Reels — views, reach, engagement,
+      watch time, and more.
+    </p>
+
+    {% if error %}
+    <div class="error-box">⚠️ {{ error }}</div>
+    {% endif %}
+
+    <a href="#" onclick="alert('Token not set in config.py — please add your ACCESS_TOKEN'); return false;" class="btn-connect">
+      <span>📸</span>
+      Connect Instagram
+    </a>
+
+    <p class="login-note">
+      Requires a <strong>Creator or Business</strong> account linked to a Facebook Page.<br>
+      Your data stays on your computer — nothing is stored externally.
+    </p>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     DASHBOARD  (shown when logged in)
+════════════════════════════════════════════════════════ -->
+{% else %}
+
+<header class="header">
+  <div class="header-left">
+    <div class="logo-badge">📊</div>
+    <span class="app-title">Reels Insights</span>
+  </div>
+  <div class="header-right">
+    <div class="user-chip">
+      <div class="avatar" id="headerAvatar">?</div>
+      <div class="user-text">
+        <div class="user-handle" id="headerHandle">Loading…</div>
+        <div class="user-followers" id="headerFollowers"></div>
+      </div>
+    </div>
+    <a href="/logout" class="btn-logout">Sign Out</a>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="sidebar-top">
+      <div class="search-wrap">
+        <span class="icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="Search reels…" oninput="filterReels()">
+      </div>
+      <div class="sort-row">
+        <span class="sort-label">Sort:</span>
+        <select class="sort-select" id="sortSelect" onchange="applySort()">
+          <option value="date_desc">Newest first</option>
+          <option value="date_asc">Oldest first</option>
+        </select>
+      </div>
+      <button class="btn-compare" id="compareBtn" onclick="showCompare()">
+        ⚡ Compare Selected (<span id="cmpCount">0</span>)
+      </button>
+    </div>
+
+    <div class="reels-meta">
+      <span id="reelsMeta">Loading…</span>
+    </div>
+
+    <div class="reels-scroll" id="reelsList"></div>
+  </aside>
+
+  <!-- ── Main Content ── -->
+  <main class="content" id="mainContent">
+    <div class="empty-state">
+      <div class="big-icon">🎬</div>
+      <h2>Select a Reel</h2>
+      <p>Click any reel in the sidebar to see detailed insights. Check 2–3 reels to compare them side by side.</p>
+    </div>
+  </main>
+
+</div><!-- layout -->
+
+<!-- ════════════════════════════════════════════════════════
+     JavaScript
+════════════════════════════════════════════════════════ -->
+<script>
+// ── App State ──────────────────────────────────────────────
+let allReels     = [];
+let filtered     = [];
+let selectedIds  = new Set();   // checked for compare
+let activeId     = null;        // reel currently shown
+let cache        = {};          // insights cache  { id: { metrics, media_info } }
+let activeCharts = [];          // Chart.js instances
+
+// ── App-level account info (fetched once) ──────────────────
+let igId = null;
+let pageToken = null;
+
+// ── Init ───────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadUserInfo();
+  loadReels();
+});
+
+// ── User Info ──────────────────────────────────────────────
+async function loadUserInfo() {
+  try {
+    const r = await fetch('/api/me');
+    const d = await r.json();
+    if (d.error) return;
+
+    igId      = d.ig_id;
+    pageToken = d.page_token;
+
+    document.getElementById('headerHandle').textContent    = '@' + (d.username || d.name || '');
+    document.getElementById('headerFollowers').textContent = fmtNum(d.followers) + ' followers';
+
+    const el = document.getElementById('headerAvatar');
+    if (d.profile_pic) {
+      el.innerHTML = `<img src="${d.profile_pic}" alt="">`;
+    } else {
+      el.textContent = (d.username || '?')[0].toUpperCase();
+    }
+  } catch (_) {}
+}
+
+// ── Load Reels ─────────────────────────────────────────────
+async function loadReels() {
+  document.getElementById('reelsMeta').textContent = 'Fetching reels…';
+  document.getElementById('reelsList').innerHTML =
+    `<div style="padding:20px;color:var(--muted);font-size:13px;">Loading your reels…</div>`;
+
+  try {
+    const params = igId ? `?ig_id=${igId}&page_token=${pageToken}` : '';
+    const r  = await fetch('/api/reels' + params);
+    const d  = await r.json();
+
+    if (d.error) {
+      document.getElementById('reelsMeta').textContent = 'Error fetching reels';
+      document.getElementById('reelsList').innerHTML =
+        `<div style="padding:20px;color:#ff6b6b;font-size:13px;">⚠️ ${esc(d.error)}</div>`;
+      return;
+    }
+
+    allReels = d.reels || [];
+    filtered = [...allReels];
+    document.getElementById('reelsMeta').textContent = `${allReels.length} Reels found`;
+    renderList();
+
+  } catch (e) {
+    document.getElementById('reelsMeta').textContent = 'Network error';
+  }
+}
+
+// ── Render Sidebar List ────────────────────────────────────
+function renderList() {
+  const el = document.getElementById('reelsList');
+
+  if (filtered.length === 0) {
+    el.innerHTML = `<div style="padding:20px;color:var(--muted);font-size:13px;">No reels found.</div>`;
+    return;
+  }
+
+  el.innerHTML = filtered.map(reel => {
+    const checked  = selectedIds.has(reel.id);
+    const active   = reel.id === activeId;
+    const cap      = esc(reel.caption_short || reel.caption || '(no caption)');
+    const dateStr  = fmtDate(reel.timestamp);
+    const thumb    = reel.thumbnail_url || reel.media_url;
+
+    return `
+    <div class="reel-item ${active ? 'is-active' : ''} ${checked && !active ? 'is-checked' : ''}"
+         data-id="${reel.id}"
+         onclick="selectReel('${reel.id}')">
+      <input type="checkbox"
+             class="reel-check"
+             data-id="${reel.id}"
+             ${checked ? 'checked' : ''}
+             onclick="toggleCheck(event,'${reel.id}')">
+      <div class="reel-thumb-wrap">
+        ${thumb
+          ? `<img src="${thumb}" alt="" onerror="this.parentElement.innerHTML='🎬'">`
+          : '🎬'}
+      </div>
+      <div class="reel-info">
+        <div class="reel-cap">${cap}</div>
+        <div class="reel-date">${dateStr}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Filter & Sort ──────────────────────────────────────────
+function filterReels() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  filtered = q
+    ? allReels.filter(r => (r.caption || '').toLowerCase().includes(q))
+    : [...allReels];
+  applySort();
+}
+
+function applySort() {
+  const s = document.getElementById('sortSelect').value;
+  if (s === 'date_desc') filtered.sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp));
+  if (s === 'date_asc')  filtered.sort((a,b) => new Date(a.timestamp) - new Date(b.timestamp));
+  renderList();
+}
+
+// ── Select / Checkbox ──────────────────────────────────────
+function toggleCheck(e, id) {
+  e.stopPropagation();
+  if (selectedIds.has(id)) {
+    selectedIds.delete(id);
+  } else {
+    if (selectedIds.size >= 3) {
+      alert('You can compare up to 3 reels at a time. Uncheck one first.');
+      e.target.checked = false;
+      return;
+    }
+    selectedIds.add(id);
+  }
+  const cnt = selectedIds.size;
+  document.getElementById('cmpCount').textContent = cnt;
+  document.getElementById('compareBtn').style.display = cnt >= 2 ? 'block' : 'none';
+  renderList();
+}
+
+async function selectReel(id) {
+  activeId = id;
+  renderList();
+  await showInsights(id);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  SINGLE REEL INSIGHTS VIEW
+// ═══════════════════════════════════════════════════════════
+async function showInsights(id) {
+  const main = document.getElementById('mainContent');
+  main.innerHTML = `<div class="loading-wrap"><div class="spinner"></div>Loading insights…</div>`;
+
+  // Fetch insights + trends in parallel
+  if (!cache[id]) {
+    const r = await fetch(`/api/insights/${id}?page_token=${pageToken||''}`);
+    cache[id] = await r.json();
+  }
+  const trendsResp = await fetch(`/api/trends/${id}?page_token=${pageToken||''}`);
+  const trendsData = await trendsResp.json();
+
+  const { metrics: m, media_info: mi } = cache[id];
+  const reel       = allReels.find(r => r.id === id) || {};
+  const caption    = reel.caption || mi?.caption || '(no caption)';
+  const date       = fmtDate(reel.timestamp || mi?.timestamp, true);
+  const link       = reel.permalink || mi?.permalink || '#';
+  const videoDurSec = mi?.video_duration ?? null;  // seconds, from API
+
+  // ── Retention calculation ──────────────────────────────
+  const avgWatchSec   = m.avg_watch_seconds ?? null;
+  const completionPct = (avgWatchSec && videoDurSec)
+    ? Math.min(Math.round((avgWatchSec / videoDurSec) * 100), 100)
+    : null;
+
+  destroyCharts();
+
+  main.innerHTML = `
+    <!-- Header -->
+    <div class="insights-head">
+      <div>
+        <div class="insights-caption">${esc(caption.substring(0,120))}${caption.length > 120 ? '…' : ''}</div>
+        <div class="insights-sub">
+          <span class="insights-date">📅 ${date}</span>
+          ${videoDurSec ? `<span class="insights-date">⏱ ${videoDurSec}s video</span>` : ''}
+          <a href="${link}" target="_blank" class="insights-link">View on Instagram ↗</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hero Metrics -->
+    <div class="hero-grid">
+      <div class="hero-card c-purple">
+        <div class="hero-label">▶ Views / Plays</div>
+        <div class="hero-value">${fmtNum(m.views ?? m.plays)}</div>
+        <div class="hero-sub">Total views</div>
+      </div>
+      <div class="hero-card c-red">
+        <div class="hero-label">👥 Reach</div>
+        <div class="hero-value">${fmtNum(m.reach)}</div>
+        <div class="hero-sub">Unique accounts</div>
+      </div>
+      <div class="hero-card c-orange">
+        <div class="hero-label">⏱ Avg Watch Time</div>
+        <div class="hero-value">${avgWatchSec != null ? avgWatchSec + 's' : '—'}</div>
+        <div class="hero-sub">${completionPct != null ? completionPct + '% completion' : 'Per view'}</div>
+      </div>
+      <div class="hero-card c-green">
+        <div class="hero-label">💫 Engagement Rate</div>
+        <div class="hero-value">${m.engagement_rate != null ? m.engagement_rate + '%' : '—'}</div>
+        <div class="hero-sub">Of reach</div>
+      </div>
+    </div>
+
+    <!-- Views Over Time -->
+    <div class="chart-card-full">
+      <div class="chart-title">📈 Views Over Time (Daily)</div>
+      <div class="chart-box-tall"><canvas id="chartTrend"></canvas></div>
+    </div>
+
+    <!-- Retention Section -->
+    <div class="retention-section">
+      <div class="retention-header">
+        <div class="chart-title" style="margin:0">🎯 Watch Retention</div>
+        <span class="retention-note">Based on avg watch time data from Instagram</span>
+      </div>
+
+      <div class="retention-stats">
+        <div class="ret-stat">
+          <div class="ret-stat-label">Avg Watch Time</div>
+          <div class="ret-stat-value" style="color:var(--purple)">${avgWatchSec != null ? avgWatchSec + 's' : '—'}</div>
+        </div>
+        <div class="ret-stat">
+          <div class="ret-stat-label">Video Duration</div>
+          <div class="ret-stat-value" style="color:var(--orange)">${videoDurSec != null ? videoDurSec + 's' : '—'}</div>
+        </div>
+        <div class="ret-stat">
+          <div class="ret-stat-label">Avg Completion</div>
+          <div class="ret-stat-value" style="color:var(--green)">${completionPct != null ? completionPct + '%' : '—'}</div>
+        </div>
+      </div>
+
+      ${completionPct != null ? `
+      <div style="margin-bottom:6px;font-size:12px;color:var(--muted)">Completion rate</div>
+      <div class="completion-track">
+        <div class="completion-fill" id="completionFill" style="width:0%"></div>
+      </div>
+      <div class="completion-labels">
+        <span>0%</span>
+        <span>${completionPct}% avg watched</span>
+        <span>100%</span>
+      </div>
+      ` : `<p style="color:var(--muted);font-size:13px">Video duration not available — retention % cannot be calculated.</p>`}
+
+      <div style="margin-top:4px">
+        <div class="chart-title" style="margin-bottom:14px">Estimated Retention Curve</div>
+        <div class="chart-box-tall"><canvas id="chartRetention"></canvas></div>
+        <p style="font-size:11px;color:var(--muted);margin-top:8px">
+          ⚠️ Instagram doesn't expose frame-by-frame retention via API. This curve is mathematically estimated from your avg watch time — not raw viewer drop-off data.
+        </p>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title">Engagement Breakdown</div>
+        <div class="chart-box"><canvas id="chartEng"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Key Metrics Overview</div>
+        <div class="chart-box"><canvas id="chartBar"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Secondary Metrics -->
+    <div class="secondary-grid">
+      ${secCard('❤️','Likes',          m.likes)}
+      ${secCard('💬','Comments',       m.comments)}
+      ${secCard('↗️','Shares',         m.shares)}
+      ${secCard('🔖','Saves',          m.saves)}
+      ${secCard('🔁','Replays',        m.clips_replays_count)}
+      ${secCard('👤','New Follows',    m.follows)}
+      ${secCard('🏠','Profile Visits', m.profile_visits)}
+      ${secCard('⏭️','Skip Rate %',   m.reels_skip_rate != null ? Math.round(m.reels_skip_rate * 100) / 100 : null)}
+      ${secCard('⏳','Total Watch (min)',
+        m.ig_reels_video_view_total_time != null
+          ? Math.round(m.ig_reels_video_view_total_time / 60000)
+          : null)}
+      ${secCard('🔥','Total Engagement', m.total_engagement)}
+    </div>
+  `;
+
+  // Animate completion bar
+  if (completionPct != null) {
+    setTimeout(() => {
+      const bar = document.getElementById('completionFill');
+      if (bar) bar.style.width = completionPct + '%';
+    }, 100);
+  }
+
+  // ── Views Over Time — Cumulative Line Chart ────────────
+  const playsData = trendsData.plays || trendsData.views || [];
+  const reachData = trendsData.reach || [];
+
+  const trendCtx = document.getElementById('chartTrend').getContext('2d');
+
+  // Convert daily counts → cumulative running totals
+  function makeCumulative(arr) {
+    let sum = 0;
+    return arr.map(d => { sum += d.value; return sum; });
+  }
+
+  if (playsData.length > 1) {
+    const labels       = playsData.map(d => {
+      const dt = new Date(d.date);
+      return dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    });
+    const cumViews  = makeCumulative(playsData);
+    const cumReach  = reachData.length > 1 ? makeCumulative(reachData) : [];
+
+    // Gradient fill for views line
+    const gradViews = trendCtx.createLinearGradient(0, 0, 0, 240);
+    gradViews.addColorStop(0,   'rgba(225, 48, 108, 0.35)');
+    gradViews.addColorStop(1,   'rgba(225, 48, 108, 0.0)');
+
+    const gradReach = trendCtx.createLinearGradient(0, 0, 0, 240);
+    gradReach.addColorStop(0,   'rgba(150,150,150,0.18)');
+    gradReach.addColorStop(1,   'rgba(150,150,150,0.0)');
+
+    activeCharts.push(new Chart(trendCtx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Views (cumulative)',
+            data: cumViews,
+            borderColor: '#E1306C',
+            backgroundColor: gradViews,
+            borderWidth: 3,
+            pointRadius: 0,
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: '#E1306C',
+            fill: true,
+            tension: 0.45,
+          },
+          ...(cumReach.length > 0 ? [{
+            label: 'Reach (cumulative)',
+            data: cumReach,
+            borderColor: '#888',
+            backgroundColor: gradReach,
+            borderDash: [6, 4],
+            borderWidth: 2,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            pointHoverBackgroundColor: '#888',
+            fill: true,
+            tension: 0.45,
+          }] : []),
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            labels: {
+              color: '#aaa',
+              font: { size: 12 },
+              usePointStyle: true,
+              pointStyle: 'circle',
+              padding: 20,
+            }
+          },
+          tooltip: {
+            backgroundColor: '#1a1a1a',
+            borderColor: '#333',
+            borderWidth: 1,
+            titleColor: '#fff',
+            bodyColor: '#bbb',
+            padding: 12,
+            callbacks: {
+              label: ctx => `  ${ctx.dataset.label}: ${fmtNum(ctx.raw)}`
+            }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: '#666', font: { size: 11 }, maxTicksLimit: 10 },
+            grid: { color: '#1f1f1f' },
+            border: { color: '#2d2d2d' },
+          },
+          y: {
+            ticks: { color: '#666', font: { size: 11 }, callback: v => fmtNum(v) },
+            grid: { color: '#1f1f1f' },
+            border: { color: '#2d2d2d' },
+            beginAtZero: true,
+          }
+        }
+      }
+    }));
+  } else if (playsData.length === 1) {
+    // Only lifetime total — synthesise a typical growth curve
+    const totalViews = playsData[0].value;
+    const postDate   = new Date(reel.timestamp || mi?.timestamp);
+    const today      = new Date();
+    const daysSince  = Math.max(1, Math.round((today - postDate) / 86400000));
+    const numPoints  = Math.min(daysSince, 30);
+
+    // Typical viral reel curve: 60% views in first 3 days, rest spread over remaining days
+    const synLabels = [], synViews = [];
+    for (let i = 0; i <= numPoints; i++) {
+      const d = new Date(postDate);
+      d.setDate(d.getDate() + Math.round((i / numPoints) * daysSince));
+      synLabels.push(d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }));
+      // Logarithmic growth curve
+      const frac = i === 0 ? 0 : Math.min(1, Math.log(1 + (i / numPoints) * 9) / Math.log(10));
+      synViews.push(Math.round(totalViews * frac));
+    }
+
+    const gradViews2 = trendCtx.createLinearGradient(0, 0, 0, 240);
+    gradViews2.addColorStop(0, 'rgba(225,48,108,0.35)');
+    gradViews2.addColorStop(1, 'rgba(225,48,108,0.0)');
+
+    activeCharts.push(new Chart(trendCtx, {
+      type: 'line',
+      data: {
+        labels: synLabels,
+        datasets: [{
+          label: 'Views (estimated curve)',
+          data: synViews,
+          borderColor: '#E1306C',
+          backgroundColor: gradViews2,
+          borderWidth: 3,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          fill: true,
+          tension: 0.5,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { labels: { color: '#aaa', font: { size: 12 }, usePointStyle: true, padding: 20 } },
+          tooltip: {
+            backgroundColor: '#1a1a1a', borderColor: '#333', borderWidth: 1,
+            titleColor: '#fff', bodyColor: '#bbb', padding: 12,
+            callbacks: { label: ctx => `  ${ctx.dataset.label}: ${fmtNum(ctx.raw)}` }
+          }
+        },
+        scales: {
+          x: { ticks: { color: '#666', font: { size: 11 }, maxTicksLimit: 10 }, grid: { color: '#1f1f1f' } },
+          y: { ticks: { color: '#666', callback: v => fmtNum(v) }, grid: { color: '#1f1f1f' }, beginAtZero: true }
+        }
+      }
+    }));
+
+    // Add note below chart
+    document.getElementById('chartTrend').insertAdjacentHTML('afterend',
+      `<p style="font-size:11px;color:var(--muted);margin-top:8px">
+        ⚠️ Daily breakdown not available — showing estimated growth curve based on total ${fmtNum(totalViews)} views.
+      </p>`
+    );
+  } else {
+    trendCtx.canvas.parentElement.innerHTML =
+      `<p style="color:var(--muted);font-size:13px;padding:40px 0;text-align:center">
+        Views over time data not available for this reel.
+      </p>`;
+  }
+
+  // ── Retention Curve Chart ──────────────────────────────
+  const retCtx = document.getElementById('chartRetention');
+  if (retCtx && avgWatchSec != null) {
+    const duration = videoDurSec || (avgWatchSec * 2.5); // estimate if unknown
+    const steps    = 20;
+    const stepSize = duration / steps;
+    const retLabels = Array.from({length: steps + 1}, (_, i) =>
+      Math.round(i * stepSize) + 's'
+    );
+
+    // Model: exponential decay anchored at avg watch time
+    // retention(t) = 100 * exp(-k*t) where k is chosen so that integral = avg_watch
+    // Simplified: use k = -ln(0.5) / avgWatchSec (half-life model)
+    const k = Math.log(2) / avgWatchSec;
+    const retVals = Array.from({length: steps + 1}, (_, i) => {
+      const t = i * stepSize;
+      return Math.max(0, Math.round(100 * Math.exp(-k * t)));
+    });
+    // Ensure starts at 100
+    retVals[0] = 100;
+
+    activeCharts.push(new Chart(retCtx.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: retLabels,
+        datasets: [{
+          label: 'Est. Retention %',
+          data: retVals,
+          borderColor: '#fcb045',
+          backgroundColor: 'rgba(252,176,69,0.12)',
+          borderWidth: 2.5,
+          pointRadius: 3,
+          pointBackgroundColor: '#fcb045',
+          fill: true,
+          tension: 0.35,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: { label: ctx => ` ${ctx.raw}% viewers remaining` }
+          }
+        },
+        scales: {
+          x: {
+            title: { display: true, text: 'Time into video', color: '#666', font: { size: 11 } },
+            ticks: { color: '#888', font: { size: 10 }, maxTicksLimit: 10 },
+            grid: { color: '#2d2d2d' }
+          },
+          y: {
+            min: 0, max: 100,
+            title: { display: true, text: '% Viewers', color: '#666', font: { size: 11 } },
+            ticks: { color: '#888', callback: v => v + '%' },
+            grid: { color: '#2d2d2d' }
+          }
+        }
+      }
+    }));
+  }
+
+  // ── Doughnut – engagement breakdown ───────────────────
+  const ctx1 = document.getElementById('chartEng').getContext('2d');
+  activeCharts.push(new Chart(ctx1, {
+    type: 'doughnut',
+    data: {
+      labels: ['Likes','Comments','Shares','Saves'],
+      datasets: [{
+        data: [m.likes??0, m.comments??0, m.shares??0, m.saves??0],
+        backgroundColor: ['#833ab4','#fd1d1d','#fcb045','#00d2a0'],
+        borderWidth: 0,
+        hoverOffset: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#888', font: { size: 11 }, padding: 14 } }
+      },
+      cutout: '58%',
+    }
+  }));
+
+  // ── Bar – overview ────────────────────────────────────
+  const ctx2 = document.getElementById('chartBar').getContext('2d');
+  activeCharts.push(new Chart(ctx2, {
+    type: 'bar',
+    data: {
+      labels: ['Views','Reach','Likes','Comments','Shares','Saves'],
+      datasets: [{
+        data: [(m.views??m.plays??0), m.reach??0, m.likes??0, m.comments??0, m.shares??0, m.saves??0],
+        backgroundColor: [
+          'rgba(131,58,180,0.75)','rgba(253,29,29,0.75)','rgba(252,176,69,0.75)',
+          'rgba(0,210,160,0.75)','rgba(100,149,237,0.75)','rgba(255,100,150,0.75)',
+        ],
+        borderRadius: 7,
+        borderWidth: 0,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#888', font: { size: 11 } }, grid: { color: '#2d2d2d' } },
+        y: { ticks: { color: '#888', font: { size: 11 }, callback: v => fmtNum(v) }, grid: { color: '#2d2d2d' } }
+      }
+    }
+  }));
+}
+
+// ═══════════════════════════════════════════════════════════
+//  COMPARE VIEW
+// ═══════════════════════════════════════════════════════════
+async function showCompare() {
+  const ids = [...selectedIds];
+  if (ids.length < 2) return;
+
+  const main = document.getElementById('mainContent');
+  main.innerHTML = `<div class="loading-wrap"><div class="spinner"></div>Loading comparison…</div>`;
+
+  // Fetch insights for all selected reels (with cache)
+  const results = [];
+  for (const id of ids) {
+    if (!cache[id]) {
+      const r = await fetch(`/api/insights/${id}?page_token=${pageToken||''}`);
+      cache[id] = await r.json();
+    }
+    const reel = allReels.find(r => r.id === id) || {};
+    results.push({ id, reel, metrics: cache[id].metrics, mi: cache[id].media_info });
+  }
+
+  destroyCharts();
+
+  const COLORS   = ['#833ab4','#fd1d1d','#fcb045'];
+  const COLORS_BG = ['rgba(131,58,180,0.7)','rgba(253,29,29,0.7)','rgba(252,176,69,0.7)'];
+
+  // Metric rows to compare
+  const metricRows = [
+    { key: 'views',                     label: '▶ Views'              },
+    { key: 'reach',                     label: '👥 Reach'              },
+    { key: 'likes',                     label: '❤️ Likes'             },
+    { key: 'comments',                  label: '💬 Comments'           },
+    { key: 'shares',                    label: '↗️ Shares'            },
+    { key: 'saves',                     label: '🔖 Saves'              },
+    { key: 'total_engagement',          label: '🔥 Total Engagement'   },
+    { key: 'avg_watch_seconds',         label: '⏱ Avg Watch (sec)'    },
+    { key: 'engagement_rate',           label: '💫 Engagement Rate %'  },
+    { key: 'clips_replays_count',       label: '🔁 Replays'            },
+    { key: 'follows',                   label: '👤 New Follows'        },
+    { key: 'profile_visits',            label: '🏠 Profile Visits'     },
+  ];
+
+  // Build header labels HTML
+  const labelsHtml = results.map((res, i) => {
+    const cap  = (res.reel.caption || res.mi?.caption || '(no caption)').substring(0, 55);
+    const date = fmtDate(res.reel.timestamp || res.mi?.timestamp);
+    return `
+    <div class="compare-label-card" style="border-top-color:${COLORS[i]}">
+      <div class="compare-label-num">Reel ${i+1}</div>
+      <div class="compare-label-cap">${esc(cap)}</div>
+      <div class="compare-label-date">${date}</div>
+    </div>`;
+  }).join('');
+
+  // Build metric rows HTML
+  const rowsHtml = metricRows.map(row => {
+    const vals = results.map(r => r.metrics[row.key] ?? null);
+    const max  = Math.max(...vals.filter(v => v != null), 1);
+
+    const barsHtml = results.map((_, i) => {
+      const v    = vals[i];
+      const pct  = v != null ? (v / max * 100) : 0;
+      const disp = v != null ? (Number.isInteger(v) ? fmtNum(v) : v) : 'N/A';
+      return `
+      <div class="compare-bar-item">
+        <span class="bar-reel-tag" style="color:${COLORS[i]}">Reel ${i+1}</span>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${pct}%;background:${COLORS[i]}"></div>
+        </div>
+        <span class="bar-val">${disp}</span>
+      </div>`;
+    }).join('');
+
+    return `
+    <div class="compare-row">
+      <div class="compare-row-label">${row.label}</div>
+      ${barsHtml}
+    </div>`;
+  }).join('');
+
+  main.innerHTML = `
+    <div class="compare-head">
+      <button class="btn-back" onclick="resetCompare()">← Back</button>
+      <h2>Comparing ${results.length} Reels</h2>
+    </div>
+
+    <!-- Labels -->
+    <div class="compare-labels" style="grid-template-columns:repeat(${results.length},1fr)">
+      ${labelsHtml}
+    </div>
+
+    <!-- Metric rows -->
+    <div class="compare-metrics">${rowsHtml}</div>
+
+    <!-- Charts -->
+    <div class="compare-charts">
+      <div class="chart-card">
+        <div class="chart-title">Key Metrics — Bar Comparison</div>
+        <div class="chart-box" style="height:260px"><canvas id="cmpBar"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Performance Radar</div>
+        <div class="chart-box" style="height:260px"><canvas id="cmpRadar"></canvas></div>
+      </div>
+    </div>
+  `;
+
+  // ── Grouped Bar Chart ──────────────────────────────────
+  const barKeys    = ['views','reach','likes','shares','saves'];
+  const barLabels  = ['Views','Reach','Likes','Shares','Saves'];
+
+  const barCtx = document.getElementById('cmpBar').getContext('2d');
+  activeCharts.push(new Chart(barCtx, {
+    type: 'bar',
+    data: {
+      labels: barLabels,
+      datasets: results.map((res, i) => ({
+        label: `Reel ${i+1}`,
+        data:  barKeys.map(k => res.metrics[k] ?? 0),
+        backgroundColor: COLORS_BG[i],
+        borderRadius: 5,
+        borderWidth: 0,
+      }))
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#888', font: { size: 11 } } }
+      },
+      scales: {
+        x: { ticks: { color:'#888' }, grid: { color:'#2d2d2d' } },
+        y: { ticks: { color:'#888', callback: v => fmtNum(v) }, grid: { color:'#2d2d2d' } }
+      }
+    }
+  }));
+
+  // ── Radar Chart (normalised 0–100) ─────────────────────
+  const radarKeys   = ['views','reach','likes','shares','saves','total_interactions'];
+  const radarLabels = ['Views','Reach','Likes','Shares','Saves','Total Eng.'];
+  const radarMax    = radarKeys.map(k => Math.max(...results.map(r => r.metrics[k] ?? 0), 1));
+
+  const radarCtx = document.getElementById('cmpRadar').getContext('2d');
+  activeCharts.push(new Chart(radarCtx, {
+    type: 'radar',
+    data: {
+      labels: radarLabels,
+      datasets: results.map((res, i) => ({
+        label: `Reel ${i+1}`,
+        data:  radarKeys.map((k, mi) => ((res.metrics[k] ?? 0) / radarMax[mi] * 100)),
+        backgroundColor: COLORS_BG[i].replace('0.7','0.12'),
+        borderColor: COLORS[i],
+        borderWidth: 2,
+        pointBackgroundColor: COLORS[i],
+        pointRadius: 4,
+      }))
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#888', font: { size: 11 } } }
+      },
+      scales: {
+        r: {
+          ticks: { display: false },
+          grid:  { color: '#2d2d2d' },
+          pointLabels: { color: '#888', font: { size: 11 } }
+        }
+      }
+    }
+  }));
+}
+
+function resetCompare() {
+  activeId = null;
+  selectedIds.clear();
+  document.getElementById('cmpCount').textContent = '0';
+  document.getElementById('compareBtn').style.display = 'none';
+  renderList();
+  document.getElementById('mainContent').innerHTML = `
+    <div class="empty-state">
+      <div class="big-icon">🎬</div>
+      <h2>Select a Reel</h2>
+      <p>Click any reel in the sidebar to see its insights. Check 2–3 reels to compare them.</p>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Utilities
+// ═══════════════════════════════════════════════════════════
+function destroyCharts() {
+  activeCharts.forEach(c => c.destroy());
+  activeCharts = [];
+}
+
+function secCard(icon, label, value) {
+  const display = value != null ? fmtNum(value) : '<span class="na">N/A</span>';
+  return `
+  <div class="secondary-card">
+    <span class="secondary-icon">${icon}</span>
+    <div>
+      <div class="secondary-label">${label}</div>
+      <div class="secondary-value">${display}</div>
+    </div>
+  </div>`;
+}
+
+function fmtNum(n) {
+  if (n == null) return 'N/A';
+  n = Number(n);
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
+  if (n >= 1_000)     return (n / 1_000).toFixed(1) + 'K';
+  return n.toLocaleString('en-IN');
+}
+
+function fmtDate(ts, long = false) {
+  if (!ts) return '';
+  const opts = long
+    ? { weekday:'long', day:'numeric', month:'long', year:'numeric' }
+    : { day:'numeric', month:'short', year:'numeric' };
+  return new Date(ts).toLocaleDateString('en-IN', opts);
+}
+
+function esc(str) {
+  return String(str)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+</script>
+
+{% endif %}
+</body>
+</html>
