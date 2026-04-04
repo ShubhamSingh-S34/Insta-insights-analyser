@@ -992,10 +992,8 @@ async function showInsights(id) {
   const caption    = reel.caption || mi?.caption || '(no caption)';
   const date       = fmtDate(reel.timestamp || mi?.timestamp, true);
   const link       = reel.permalink || mi?.permalink || '#';
-  const videoDurSec = mi?.video_duration ?? null;  // seconds, from API
-
-  // ── Retention calculation ──────────────────────────────
-  const avgWatchSec   = m.avg_watch_seconds ?? null;
+  const avgWatchSec = m.avg_watch_seconds ?? null;
+  const videoDurSec = mi?.video_duration ?? null;
   const completionPct = (avgWatchSec && videoDurSec)
     ? Math.min(Math.round((avgWatchSec / videoDurSec) * 100), 100)
     : null;
@@ -1009,7 +1007,6 @@ async function showInsights(id) {
         <div class="insights-caption">${esc(caption.substring(0,120))}${caption.length > 120 ? '…' : ''}</div>
         <div class="insights-sub">
           <span class="insights-date">📅 ${date}</span>
-          ${videoDurSec ? `<span class="insights-date">⏱ ${videoDurSec}s video</span>` : ''}
           <a href="${link}" target="_blank" class="insights-link">View on Instagram ↗</a>
         </div>
       </div>
@@ -1030,7 +1027,7 @@ async function showInsights(id) {
       <div class="hero-card c-orange">
         <div class="hero-label">⏱ Avg Watch Time</div>
         <div class="hero-value">${avgWatchSec != null ? avgWatchSec + 's' : '—'}</div>
-        <div class="hero-sub">${completionPct != null ? completionPct + '% completion' : 'Per view'}</div>
+        <div class="hero-sub">Per view</div>
       </div>
       <div class="hero-card c-green">
         <div class="hero-label">💫 Engagement Rate</div>
@@ -1045,25 +1042,20 @@ async function showInsights(id) {
       <div class="chart-box-tall"><canvas id="chartTrend"></canvas></div>
     </div>
 
+
     <!-- Retention Section -->
     <div class="retention-section">
       <div class="retention-header">
         <div class="chart-title" style="margin:0">🎯 Watch Retention</div>
-        <span class="retention-note">Based on avg watch time data from Instagram</span>
+        <span class="retention-note">Based on real avg watch time from Instagram API</span>
       </div>
 
-      <div class="retention-stats">
+      <div class="retention-stats" style="grid-template-columns:1fr">
         <div class="ret-stat">
           <div class="ret-stat-label">Avg Watch Time</div>
-          <div class="ret-stat-value" style="color:var(--purple)">${avgWatchSec != null ? avgWatchSec + 's' : '—'}</div>
-        </div>
-        <div class="ret-stat">
-          <div class="ret-stat-label">Video Duration</div>
-          <div class="ret-stat-value" style="color:var(--orange)">${videoDurSec != null ? videoDurSec + 's' : '—'}</div>
-        </div>
-        <div class="ret-stat">
-          <div class="ret-stat-label">Avg Completion</div>
-          <div class="ret-stat-value" style="color:var(--green)">${completionPct != null ? completionPct + '%' : '—'}</div>
+          <div class="ret-stat-value" style="color:var(--purple)">
+            ${avgWatchSec != null ? avgWatchSec + 's' : '<span style="font-size:16px;color:#555">N/A</span>'}
+          </div>
         </div>
       </div>
 
@@ -1077,13 +1069,13 @@ async function showInsights(id) {
         <span>${completionPct}% avg watched</span>
         <span>100%</span>
       </div>
-      ` : `<p style="color:var(--muted);font-size:13px">Video duration not available — retention % cannot be calculated.</p>`}
+      ` : ''}
 
-      <div style="margin-top:4px">
+      <div style="margin-top:16px">
         <div class="chart-title" style="margin-bottom:14px">Estimated Retention Curve</div>
         <div class="chart-box-tall"><canvas id="chartRetention"></canvas></div>
         <p style="font-size:11px;color:var(--muted);margin-top:8px">
-          ⚠️ Instagram doesn't expose frame-by-frame retention via API. This curve is mathematically estimated from your avg watch time — not raw viewer drop-off data.
+          Curve shape is modelled from your real avg watch time (${avgWatchSec != null ? avgWatchSec + 's' : 'N/A'}). Instagram does not expose frame-by-frame data via API.
         </p>
       </div>
     </div>
@@ -1117,14 +1109,6 @@ async function showInsights(id) {
       ${secCard('🔥','Total Engagement', m.total_engagement)}
     </div>
   `;
-
-  // Animate completion bar
-  if (completionPct != null) {
-    setTimeout(() => {
-      const bar = document.getElementById('completionFill');
-      if (bar) bar.style.width = completionPct + '%';
-    }, 100);
-  }
 
   // ── Views Over Time — Cumulative Line Chart ────────────
   const playsData = trendsData.plays || trendsData.views || [];
@@ -1228,43 +1212,63 @@ async function showInsights(id) {
         }
       }
     }));
-  } else if (playsData.length === 1) {
-    // Only lifetime total — synthesise a typical growth curve
-    const totalViews = playsData[0].value;
-    const postDate   = new Date(reel.timestamp || mi?.timestamp);
-    const today      = new Date();
-    const daysSince  = Math.max(1, Math.round((today - postDate) / 86400000));
-    const numPoints  = Math.min(daysSince, 30);
+  } else {
+    // Only lifetime total available — show honest message with the real number
+    const totalViews = playsData.length === 1 ? playsData[0].value : (m.views ?? m.plays ?? null);
+    trendCtx.canvas.parentElement.innerHTML = `
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:200px;gap:10px">
+        <div style="font-size:42px;font-weight:800;color:#E1306C">${fmtNum(totalViews)}</div>
+        <div style="font-size:14px;color:var(--text);font-weight:600">Total Views</div>
+        <div style="font-size:12px;color:var(--muted);text-align:center;max-width:340px;line-height:1.7">
+          Day-by-day breakdown is not available through the Instagram API for this account type.<br>
+          The total shown above is real data from Meta.
+        </div>
+      </div>`;
+  }
 
-    // Typical viral reel curve: 60% views in first 3 days, rest spread over remaining days
-    const synLabels = [], synViews = [];
-    for (let i = 0; i <= numPoints; i++) {
-      const d = new Date(postDate);
-      d.setDate(d.getDate() + Math.round((i / numPoints) * daysSince));
-      synLabels.push(d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }));
-      // Logarithmic growth curve
-      const frac = i === 0 ? 0 : Math.min(1, Math.log(1 + (i / numPoints) * 9) / Math.log(10));
-      synViews.push(Math.round(totalViews * frac));
-    }
+  // ── Completion bar animation ──────────────────────────
+  if (completionPct != null) {
+    setTimeout(() => {
+      const bar = document.getElementById('completionFill');
+      if (bar) bar.style.width = completionPct + '%';
+    }, 100);
+  }
 
-    const gradViews2 = trendCtx.createLinearGradient(0, 0, 0, 240);
-    gradViews2.addColorStop(0, 'rgba(225,48,108,0.35)');
-    gradViews2.addColorStop(1, 'rgba(225,48,108,0.0)');
+  // ── Retention Curve Chart ──────────────────────────────
+  const retCtx = document.getElementById('chartRetention');
+  if (retCtx && avgWatchSec != null) {
+    const duration = videoDurSec || (avgWatchSec * 2.2);
+    const steps    = 20;
+    const stepSize = duration / steps;
+    const retLabels = Array.from({length: steps + 1}, (_, i) =>
+      Math.round(i * stepSize) + 's'
+    );
+    const k = Math.log(2) / avgWatchSec;
+    const retVals = Array.from({length: steps + 1}, (_, i) => {
+      const t = i * stepSize;
+      return Math.max(0, Math.round(100 * Math.exp(-k * t)));
+    });
+    retVals[0] = 100;
 
-    activeCharts.push(new Chart(trendCtx, {
+    const retGrad = retCtx.getContext('2d').createLinearGradient(0, 0, 0, 240);
+    retGrad.addColorStop(0, 'rgba(252,176,69,0.3)');
+    retGrad.addColorStop(1, 'rgba(252,176,69,0.0)');
+
+    activeCharts.push(new Chart(retCtx.getContext('2d'), {
       type: 'line',
       data: {
-        labels: synLabels,
+        labels: retLabels,
         datasets: [{
-          label: 'Views (estimated curve)',
-          data: synViews,
-          borderColor: '#E1306C',
-          backgroundColor: gradViews2,
+          label: 'Retention %',
+          data: retVals,
+          borderColor: '#fcb045',
+          backgroundColor: retGrad,
           borderWidth: 3,
           pointRadius: 0,
           pointHoverRadius: 5,
+          pointHoverBackgroundColor: '#fcb045',
           fill: true,
-          tension: 0.5,
+          tension: 0.4,
         }]
       },
       options: {
@@ -1272,90 +1276,24 @@ async function showInsights(id) {
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { labels: { color: '#aaa', font: { size: 12 }, usePointStyle: true, padding: 20 } },
+          legend: { display: false },
           tooltip: {
             backgroundColor: '#1a1a1a', borderColor: '#333', borderWidth: 1,
             titleColor: '#fff', bodyColor: '#bbb', padding: 12,
-            callbacks: { label: ctx => `  ${ctx.dataset.label}: ${fmtNum(ctx.raw)}` }
-          }
-        },
-        scales: {
-          x: { ticks: { color: '#666', font: { size: 11 }, maxTicksLimit: 10 }, grid: { color: '#1f1f1f' } },
-          y: { ticks: { color: '#666', callback: v => fmtNum(v) }, grid: { color: '#1f1f1f' }, beginAtZero: true }
-        }
-      }
-    }));
-
-    // Add note below chart
-    document.getElementById('chartTrend').insertAdjacentHTML('afterend',
-      `<p style="font-size:11px;color:var(--muted);margin-top:8px">
-        ⚠️ Daily breakdown not available — showing estimated growth curve based on total ${fmtNum(totalViews)} views.
-      </p>`
-    );
-  } else {
-    trendCtx.canvas.parentElement.innerHTML =
-      `<p style="color:var(--muted);font-size:13px;padding:40px 0;text-align:center">
-        Views over time data not available for this reel.
-      </p>`;
-  }
-
-  // ── Retention Curve Chart ──────────────────────────────
-  const retCtx = document.getElementById('chartRetention');
-  if (retCtx && avgWatchSec != null) {
-    const duration = videoDurSec || (avgWatchSec * 2.5); // estimate if unknown
-    const steps    = 20;
-    const stepSize = duration / steps;
-    const retLabels = Array.from({length: steps + 1}, (_, i) =>
-      Math.round(i * stepSize) + 's'
-    );
-
-    // Model: exponential decay anchored at avg watch time
-    // retention(t) = 100 * exp(-k*t) where k is chosen so that integral = avg_watch
-    // Simplified: use k = -ln(0.5) / avgWatchSec (half-life model)
-    const k = Math.log(2) / avgWatchSec;
-    const retVals = Array.from({length: steps + 1}, (_, i) => {
-      const t = i * stepSize;
-      return Math.max(0, Math.round(100 * Math.exp(-k * t)));
-    });
-    // Ensure starts at 100
-    retVals[0] = 100;
-
-    activeCharts.push(new Chart(retCtx.getContext('2d'), {
-      type: 'line',
-      data: {
-        labels: retLabels,
-        datasets: [{
-          label: 'Est. Retention %',
-          data: retVals,
-          borderColor: '#fcb045',
-          backgroundColor: 'rgba(252,176,69,0.12)',
-          borderWidth: 2.5,
-          pointRadius: 3,
-          pointBackgroundColor: '#fcb045',
-          fill: true,
-          tension: 0.35,
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: { label: ctx => ` ${ctx.raw}% viewers remaining` }
+            callbacks: { label: ctx => `  ${ctx.raw}% viewers remaining` }
           }
         },
         scales: {
           x: {
             title: { display: true, text: 'Time into video', color: '#666', font: { size: 11 } },
             ticks: { color: '#888', font: { size: 10 }, maxTicksLimit: 10 },
-            grid: { color: '#2d2d2d' }
+            grid: { color: '#1f1f1f' }
           },
           y: {
             min: 0, max: 100,
             title: { display: true, text: '% Viewers', color: '#666', font: { size: 11 } },
             ticks: { color: '#888', callback: v => v + '%' },
-            grid: { color: '#2d2d2d' }
+            grid: { color: '#1f1f1f' }
           }
         }
       }

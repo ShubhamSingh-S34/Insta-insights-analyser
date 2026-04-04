@@ -55,10 +55,21 @@ def fetch_reel_insights(media_id, token):
 
     media_info = requests.get(
         f"{IG_URL}/{media_id}",
-        params={"fields": "id,caption,timestamp,thumbnail_url,media_url,permalink,like_count,comments_count,video_duration",
+        params={"fields": "id,caption,timestamp,thumbnail_url,media_url,permalink,like_count,comments_count,video_duration,duration",
                 "access_token": token},
         timeout=15,
     ).json()
+    print(f"[DEBUG] media_info keys: {list(media_info.keys())}")
+
+    # Normalise duration field — API may return video_duration or duration
+    if "video_duration" not in media_info and "duration" in media_info:
+        media_info["video_duration"] = media_info["duration"]
+
+    # video_duration is only returned by Meta API for certain account types
+    # Do NOT estimate it — show N/A if not available
+    if "video_duration" not in media_info:
+        media_info["video_duration"] = None
+    media_info["duration_estimated"] = False
 
     avg_ms = metrics.get("ig_reels_avg_watch_time", 0)
     if avg_ms:
